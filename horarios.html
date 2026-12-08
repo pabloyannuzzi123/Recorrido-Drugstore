@@ -78,6 +78,25 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .empty{color:var(--muted);font-size:14px;margin:0}
 .locgrid{display:flex;flex-direction:column;gap:14px}
+.seg{display:inline-flex}.seg .btn{border-radius:0}.seg .btn:first-child{border-radius:8px 0 0 8px}.seg .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.seg .btn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body.todos .wrap{max-width:none}
+.todos-box{padding:10px}
+.tz{transform-origin:0 0}
+table.tg{border-collapse:collapse;width:max-content;background:var(--surface)}
+.tgrid{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+table.tg thead th.lc{text-align:left;font-size:13px;color:var(--ink);background:var(--accent-soft)}
+table.tg thead th.lc span{display:block;font-size:10px;font-weight:400;color:var(--muted)}
+table.tg th,table.tg td{border:1px solid var(--line);padding:2px 3px;text-align:center;vertical-align:middle}
+table.tg thead th{background:var(--surface);font-size:11px;white-space:nowrap;padding:4px 3px}
+table.tg thead th.hoy{color:var(--accent)}
+table.tg td.lc{font-weight:700;font-size:13px;text-align:left;white-space:nowrap;background:var(--surface);position:sticky;left:0;z-index:1;padding:4px 8px;border-top:2px solid var(--ink)}
+table.tg td.tt{font-size:11px;color:var(--muted);white-space:nowrap;text-align:left;padding:2px 6px;position:sticky;background:var(--surface);z-index:1}
+table.tg tr.l0 td{border-top:2px solid var(--ink)}
+table.tg .cell{min-width:70px;min-height:22px;padding:1px 3px;font-size:12px;border-radius:4px}
+table.tg select.cs{min-width:80px;width:80px;font-size:12px;padding:2px 1px;border-radius:4px}
+table.tg .hr,table.tg .cell .ch{display:none}
+table.tg.conhs .cell .ch{display:block;font-size:10px}
 .loch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .loch b{font-size:16px}
 .savebar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
@@ -160,6 +179,10 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);ou
       <label for="buscar" class="note">Resaltar a</label>
       <select class="f" id="buscar"><option value="">— nadie —</option></select>
       <span class="legend" id="legend"></span>
+    </div>
+    <div class="row" id="modo-ver">
+      <span class="seg" role="group" aria-label="Cómo ver la semana"><button class="btn sm" data-mv="local">Por local</button><button class="btn sm" data-mv="todos">Todos los locales juntos</button></span>
+      <span class="row" id="zoom-box"><span class="note">Tamaño</span><button class="btn sm" id="z-menos" aria-label="Achicar">A−</button><input type="range" id="z-rng" min="50" max="120" step="5" aria-label="Tamaño de la planilla" style="width:110px"><button class="btn sm" id="z-mas" aria-label="Agrandar">A+</button><span class="note" id="z-val"></span><button class="btn sm" id="z-ajustar">Ajustar a la pantalla</button></span>
     </div>
     <div class="row adm" hidden id="nueva-sem">
       <span class="note" id="nueva-t">Esta semana todavía no está armada.</span>
@@ -298,6 +321,7 @@ function renderSemana(){
   $('legend').innerHTML=ADMIN?'<span><i class="sw" style="outline:2px solid var(--neg)"></i>dos turnos el mismo día</span><span><i class="sw" style="outline:2px dashed var(--warn)"></i>viene de noche / sigue de día</span><span><i class="sw" style="background:var(--warn-soft)"></i>a cubrir</span>':'';
   if(!existe&&!ADMIN){$('locs').innerHTML='<section class="box"><p class="empty">El horario de esta semana todavía no está publicado.</p></section>';return}
   if(!existe){$('locs').innerHTML='';return}
+  if(modoVer==='todos'){renderTodos(w,P,hoy);bindCeldas(w,P);aplicarZoom();return}
   $('locs').innerHTML=LOCALES.map(l=>{
     const head=DS.map((d,i)=>{const f=addDays(w,i);return `<th class="d${f===hoy?' hoy':''}">${d} ${dm(f)}</th>`}).join('');
     const rows=T.map(t=>`<tr><td class="t">${TN[t]}</td>${DS.map((d,i)=>{const f=addDays(w,i),n=get(w,l.id,t,i),k=l.id+'|'+t+'|'+i,pr=P[k];
@@ -307,6 +331,28 @@ function renderSemana(){
       return `<td><div class="cell${!n?' vac':''}${n===CUBRIR?' cubrir':''}${resaltar&&n===resaltar?' yo':''}" style="${col?`background:${col};color:${txtCol(col)}`:n&&n!==CUBRIR?'background:var(--bg)':''}">${n?esc(nice(n)):'—'}<span class="ch">${rango(l.id,t,f)}</span></div></td>`}).join('')}</tr>`).join('');
     return `<section class="box"><div class="loch"><b>${l.n}</b><span class="note">${l.g==='24'?'abierto 24 hs':l.g==='02'?'dom a mié hasta 02:30 · jue a sáb 24 hs':'dom a mié hasta 00 · jue a sáb 24 hs'}</span></div>
       <div class="scroll"><table class="grid"><thead><tr><th></th>${head}</tr></thead><tbody>${rows}</tbody></table></div></section>`}).join('');
+  bindCeldas(w,P)}
+/* todos los locales en una sola tabla, como la planilla de Excel */
+function renderTodos(w,P,hoy){const sh={'02':'hasta 02:30','00':'hasta 00','24':'24 hs'};
+  const head=DS.map((d,i)=>{const f=addDays(w,i);return `<th class="${f===hoy?'hoy':''}">${d} ${dm(f)}</th>`}).join('');
+  const blk=l=>`<table class="tg"><thead><tr><th class="lc">${esc(l.n)}<span>${sh[l.g]}</span></th>${head}</tr></thead><tbody>${T.map(t=>`<tr><td class="tt">${TN[t]}</td>${DS.map((d,i)=>{const f=addDays(w,i),n=get(w,l.id,t,i),k=l.id+'|'+t+'|'+i,pr=P[k];
+    if(ADMIN){const ch=orig[w]&&(((orig[w].asig||{})[l.id]||{})[t]||[])[i]!==n;return `<td><select class="cs${ch?' cambio':''}" data-k="${k}" title="${pr?esc(pr.m):l.n+' · '+TN[t]+' · '+rango(l.id,t,f)}" aria-label="${l.n} ${TN[t]} ${d}">${opcionesCelda(n)}</select></td>`}
+    const col=colorDe(n);return `<td title="${esc(l.n+' · '+TN[t]+' · '+rango(l.id,t,f))}"><div class="cell${!n?' vac':''}${n===CUBRIR?' cubrir':''}${resaltar&&n===resaltar?' yo':''}" style="${col?`background:${col};color:${txtCol(col)}`:n&&n!==CUBRIR?'background:var(--bg)':''}">${n?esc(nice(n)):'—'}</div></td>`}).join('')}</tr>`).join('')}</tbody></table>`;
+  $('locs').innerHTML=`<section class="box todos-box"><div class="tgrid" id="tz">${LOCALES.map(blk).join('')}</div></section>`}
+let modoVer=ls.get('hor_modo')||'local',zoomV=+(ls.get('hor_zoom')||100);
+function aplicarZoom(){const z=$('tz');$('z-rng').value=zoomV;$('z-val').textContent=zoomV+'%';if(z)z.style.zoom=zoomV/100}
+function setZoom(v){zoomV=Math.max(40,Math.min(120,Math.round(v)));ls.set('hor_zoom',zoomV);aplicarZoom()}
+function setVer(m){modoVer=m;ls.set('hor_modo',m);document.body.classList.toggle('todos',m==='todos');document.querySelectorAll('[data-mv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mv===m));$('zoom-box').hidden=m!=='todos';renderSemana()}
+document.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>setVer(b.dataset.mv));
+$('z-menos').onclick=()=>setZoom(zoomV-10);$('z-mas').onclick=()=>setZoom(zoomV+10);$('z-rng').oninput=e=>setZoom(+e.target.value);
+/* busca el tamaño más grande en el que entran todos los locales en la pantalla */
+$('z-ajustar').onclick=()=>{const z=$('tz');if(!z)return;const box=z.parentElement;let best=40;
+  const hd=document.querySelector('header.top'),hh=hd&&getComputedStyle(hd).position==='sticky'?hd.offsetHeight:0;
+  for(let v=120;v>=40;v-=5){z.style.zoom=v/100;const b=box.getBoundingClientRect();if(b.height<=window.innerHeight-hh-16&&box.scrollWidth<=box.clientWidth+1){best=v;break}}
+  setZoom(best);const top=z.closest('section').getBoundingClientRect().top+window.scrollY-hh-8;window.scrollTo({top,behavior:'smooth'})};
+window.addEventListener('resize',()=>{if(modoVer==='todos')aplicarZoom()});
+document.body.classList.toggle('todos',modoVer==='todos');document.querySelectorAll('[data-mv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mv===modoVer));$('zoom-box').hidden=modoVer!=='todos';
+function bindCeldas(w,P){
   if(ADMIN){document.querySelectorAll('select.cs').forEach(s=>{
       const[l,t,i]=s.dataset.k.split('|'),pr=P[s.dataset.k];if(pr)s.style.outline=pr.c==='choque'?'2px solid var(--neg)':pr.c==='cansado'?'2px dashed var(--warn)':'';if(pr&&pr.c==='cubrir')s.style.background='var(--warn-soft)';
       const n=s.value,col=colorDe(n);if(col&&!pr){s.style.background=col;s.style.color=txtCol(col)}
@@ -476,7 +522,7 @@ setModo();setWeek(semana);load();
 if(!ADMIN&&ls.get('hor_yo'))show('yo');
 
 /* ======= versión de la app: botón Actualizar y aviso de versión nueva ======= */
-const APP_VER='2026-11-07b';
+const APP_VER='2026-12-08a';
 function actualizarApp(){const u=location.pathname+'?v='+Date.now()+location.hash;location.replace(u)}
 async function chequearVersion(){try{const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});if(!r.ok)return;const t=await r.text();const m=t.match(/const APP_VER='([^']+)'/);
   if(m&&m[1]!==APP_VER){const b=document.getElementById('upd-banner');if(b)b.hidden=false}}catch(e){}}
